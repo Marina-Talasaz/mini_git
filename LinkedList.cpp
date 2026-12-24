@@ -9,6 +9,7 @@ LinkedList::~LinkedList() {
 }
 
 void LinkedList::append(Commit* value) {
+
     if (value == nullptr)
         return;
 
@@ -26,6 +27,53 @@ void LinkedList::append(Commit* value) {
     count++;
 }
 
+bool LinkedList::remove(int commitId) {
+
+    Node* current = head;
+    Node* previous = nullptr;
+
+    while (current != nullptr) {
+
+        if (current->data->getId() == commitId) {
+
+            if (previous == nullptr)
+                head = current->next;
+            else
+                previous->next = current->next;
+
+            if (current == tail)
+                tail = previous;
+
+            delete current->data;
+            delete current;
+
+            count--;
+
+            return true;
+        }
+
+        previous = current;
+        current = current->next;
+    }
+
+    return false;
+}
+
+Commit* LinkedList::find(int commitId) const {
+
+    Node* current = head;
+
+    while (current != nullptr) {
+
+        if (current->data->getId() == commitId)
+            return current->data;
+
+        current = current->next;
+    }
+
+    return nullptr;
+}
+
 LinkedList::Node* LinkedList::getHead() const {
     return head;
 }
@@ -39,9 +87,11 @@ bool LinkedList::isEmpty() const {
 }
 
 void LinkedList::clear() {
+
     Node* current = head;
 
     while (current != nullptr) {
+
         Node* temp = current;
         current = current->next;
 

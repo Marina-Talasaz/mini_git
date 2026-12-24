@@ -1,4 +1,6 @@
+#include <string>
 #include "Commit.h"
+using std::string
 
 Commit::Commit(int id, string message, string commitTime, FileInfo* files, int fileCnt, Commit* parent, Commit* parent2)
 :id(id), message(message), commitTime(commitTime), files(nullptr), fileCnt(fileCnt),parent(parent), parent2(parent2){
@@ -14,8 +16,6 @@ Commit::Commit(int id, string message, string commitTime, FileInfo* files, int f
 Commit::~Commit(){
 	delete[] files;
 }
-
-Commit::getId(){ return id; }
 
 int Commit::getId() const {return id}
 
