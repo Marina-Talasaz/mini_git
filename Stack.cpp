@@ -1,6 +1,6 @@
 #include <iostream>
-#include "FileInfo.h"
 #include "Stack.h"
+#include "FileInfo.h"
 #include <stdexcept>
 #include "Queue.h"
 template <typename T>
@@ -22,7 +22,7 @@ void Stack<T>::push(const T &value){
 template <typename T>
 T Stack<T>::pop(){
 	if(isEmpty()){
-		throw runtime_error("Stack is empty!");
+		throw std::runtime_error("Stack is empty!");
 	}
 	Node* temp=top;
 	T value= temp->data;
@@ -34,7 +34,7 @@ T Stack<T>::pop(){
 template <typename T>
 T& Stack<T>::peek(){
 	if(isEmpty()){
-		throw runtime_error("Stack is empty!");
+		throw std::runtime_error("Stack is empty!");
 	}
    return top->data;
 }

@@ -1,6 +1,6 @@
 #include <iostream>
 #include "StashManager.h"
-
+#include "QueueIterator.h"
 void StashManager::stash(StagingArea& staging) {
     if (staging.isEmpty()) {
         return;

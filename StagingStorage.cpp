@@ -63,7 +63,7 @@ bool StagingStorage::save(const StagingArea& staging) const {
     }
     return static_cast<bool>(out);
 }
-bool StagingStorage::load(StagingArea& staging) {
+bool StagingStorage::load(StagingArea& staging) const {
     ifstream in(filePath.c_str(), ios::binary);
     if (!in){
     	cout<<"Failed at opening file!"<<endl;

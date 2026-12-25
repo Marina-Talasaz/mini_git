@@ -1,7 +1,9 @@
 #include "InitManager.h"
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 namespace fs = std::filesystem;
+using namespace std;
 using std::cout;
 using std::endl;
 
@@ -26,9 +28,10 @@ bool InitManager::initialize(const std::string& repositoryPath) {
         }
         branchesFile << "main\n";
         headFile << "main\n";
+        cout << "Repository initialized successfully." << endl;
         return true;
     }
-    catch (const fs::filesystem_error&) {
+    catch (const fs::filesystem_error& e) {
     	cout<<"Failed to initialize the repository: "<<e.what()<<endl;
         return false;
     }

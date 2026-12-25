@@ -1,12 +1,21 @@
 #include <iostream>
 #include "StagingArea.h"
+#include "QueueIterator.h"
 using std::cout;
 using std::endl;
 
-void StagingArea::addFile(const FileInfo& file) {
-    if (!containsFile(file.filePath)) {
-        files.InsertInQueue(file);
+bool StagingArea::addFile(const FileInfo& file) {
+    QueueIterator<FileInfo> it(files);
+    while (it.hasNext()) {
+        FileInfo& currentFile = it.next();
+        if (currentFile.filePath == file.filePath) {
+            currentFile = file;
+            return false;
+        }
     }
+        files.InsertInQueue(file);
+        return true;
+    
 }
 
 bool StagingArea::containsFile(const std::string& path) const {
@@ -16,7 +25,6 @@ bool StagingArea::containsFile(const std::string& path) const {
     	 if (currentFile.filePath == path) {
             return true;
         }
-        currentFile = it.next();
     }
 
     return false;
@@ -25,7 +33,7 @@ void StagingArea::displayStatus() const{
 	 QueueIterator<FileInfo> it(files);
 	 if(isEmpty()) cout<<"StagingArea empty!"<<endl;
 	 else{
-	 cout<<"Files in Queue: "
+	 cout<<"Files in Queue: "<<endl;
     while (it.hasNext()) {
     	cout<<it.next().fileName<<endl;
     }
@@ -42,6 +50,6 @@ int StagingArea::getSize() const {
 void StagingArea::clear() {
     files.clear();
 }
-const Queue<FileInfo>& StaginArea::getFiles() const{
+const Queue<FileInfo>& StagingArea::getFiles() const{
 	return files;
 }
