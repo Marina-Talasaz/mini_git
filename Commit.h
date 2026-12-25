@@ -24,7 +24,7 @@ class Commit{
 		Commit& operator=(const Commit&)=delete;
 		int getId() const;
 		string getMessage() const;
-		string getTimeCnt() const;
+		string getCommitTime() const;
 		FileInfo* getFiles() const;
 		int getFileCnt() const;
 		Commit* getParent() const;

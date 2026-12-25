@@ -1,4 +1,5 @@
 #include "UndoManager.h"
+
 #include "RepositoryHistory.h"
 #include "BranchManager.h"
 
@@ -50,36 +51,52 @@ bool UndoManager::undo(
     RepositoryHistory& history,
     BranchManager& branches
 ) {
+
     if (isEmpty())
         return false;
 
-    UndoRecord record;
+    // Do not remove the record yet.
+    UndoRecord record = top->data;
 
-    pop(record);
+    bool success = false;
 
     switch (record.type) {
 
         case UNDO_CREATE_BRANCH:
-            return branches.deleteBranch(record.branchName);
+
+            success = branches.deleteBranch(record.branchName);
+            break;
 
         case UNDO_DELETE_BRANCH:
-            return branches.createBranch(
+
+            success = branches.createBranch(
                 record.branchName,
                 record.oldCommit
             );
+            break;
 
         case UNDO_MOVE_BRANCH:
-            return branches.setBranchHead(
+
+            success = branches.setBranchHead(
                 record.branchName,
                 record.oldCommit
             );
+            break;
 
         case UNDO_CHECKOUT:
+
             history.setHEAD(record.oldHEAD);
-            return true;
+            success = true;
+            break;
     }
 
-    return false;
+    // Remove record faghat bad az inke success dashtim
+    if (success) {
+        UndoRecord removed;
+        pop(removed);
+    }
+
+    return success;
 }
 
 void UndoManager::clear() {
@@ -87,6 +104,7 @@ void UndoManager::clear() {
     while (top != nullptr) {
 
         Node* temp = top;
+
         top = top->next;
 
         delete temp;

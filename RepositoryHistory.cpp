@@ -2,58 +2,118 @@
 
 #include <iostream>
 #include <fstream>
-#include <set>
 #include <filesystem>
+#include <iterator>
 
-RepositoryHistory::RepositoryHistory(const std::string& path):HEAD(nullptr), nextCommitId(1),repositoryPath(path) {
+namespace fs = std::filesystem;
+
+RepositoryHistory::RepositoryHistory(const std::string& path)
+    : HEAD(nullptr),
+      nextCommitId(1),
+      repositoryPath(
+          fs::absolute(path).lexically_normal().string()
+      ) {
 }
 
-Commit* RepositoryHistory::createCommit(
-    const std::string& message,
-    const std::string& commitTime,
-    FileInfo* files,
-    int fileCnt,
-    Commit* parent,
-    Commit* parent2
-) {
+// Check karadan inke  path dakhel repository hast ya na
+bool RepositoryHistory::isSafeAbsolutePath(
+    const std::string& filePath
+) const {
 
-    Commit* newCommit = new Commit(
-        nextCommitId,
-        message,
-        commitTime,
-        files,
-        fileCnt,
-        parent,
-        parent2
-    );
+    fs::path root =
+        fs::absolute(repositoryPath).lexically_normal();
 
-    commitList.addCommit(newCommit);
+    fs::path target =
+        fs::absolute(filePath).lexically_normal();
 
-    HEAD = newCommit;
+    fs::path relative = target.lexically_relative(root);
 
-    nextCommitId++;
-
-    return newCommit;
-}
-
-Commit* RepositoryHistory::findCommit(int id) const {
-    return commitList.findCommit(id);
-}
-
-bool RepositoryHistory::checkout(int id) {
-
-    Commit* target = findCommit(id);
-
-    if (target == nullptr)
+    if (relative.empty() || relative == ".")
         return false;
 
-    HEAD = target;
+    if (relative.is_absolute())
+        return false;
+
+    for (const auto& part : relative) {
+        if (part == "..")
+            return false;
+    }
 
     return true;
 }
+// Write file using its absolute path.
+bool RepositoryHistory::writeFile(const FileInfo& file) const {
 
+    fs::path path = fs::absolute(file.filePath).lexically_normal();
 
-bool RepositoryHistory::checkout(int id,const StagingArea& staging) {
+    if (!isSafeAbsolutePath(path.string()))
+        return false;
+
+    try {
+        fs::create_directories(path.parent_path());
+
+        std::ofstream out(
+            path,
+            std::ios::binary | std::ios::trunc
+        );
+
+        if (!out)
+            return false;
+
+        if (!file.content.empty()) {
+            out.write(
+                file.content.data(),
+                static_cast<std::streamsize>(file.content.size())
+            );
+        }
+
+        return static_cast<bool>(out);
+    }
+    catch (...) {
+        return false;
+    }
+}
+
+bool RepositoryHistory::deleteFile(
+    const std::string& absolutePath
+) const {
+
+    fs::path path =
+        fs::absolute(absolutePath).lexically_normal();
+
+    if (!isSafeAbsolutePath(path.string()))
+        return false;
+
+    try {
+        if (!fs::exists(path))
+            return true;
+
+        return fs::remove(path);
+    }
+    catch (...) {
+        return false;
+    }
+}
+// Search in a string array.
+static bool containsPath(
+    const std::string* paths,
+    int count,
+    const std::string& value
+) {
+    for (int i = 0; i < count; i++) {
+        if (paths[i] == value)
+            return true;
+    }
+
+    return false;
+}
+
+// Checkout implementation.
+bool RepositoryHistory::checkout(
+    int id,
+    const StagingArea& staging
+) {
+
     if (!staging.isEmpty()) {
         std::cout << "Cannot checkout: staging area is not empty."
                   << std::endl;
@@ -72,18 +132,17 @@ bool RepositoryHistory::checkout(int id,const StagingArea& staging) {
 
     namespace fs = std::filesystem;
 
-    // barrasi taghyirate sabt nashode dar file haye tahte control HEAD
+    // Check whether current tracked files were modified.
     if (HEAD != nullptr) {
 
         FileInfo* currentFiles = HEAD->getFiles();
 
         for (int i = 0; i < HEAD->getFileCnt(); i++) {
 
-            if (!isSafeRelativePath(currentFiles[i].filePath))
+            if (!isSafeAbsolutePath(currentFiles[i].filePath))
                 return false;
 
-            fs::path path =
-                fs::path(repositoryPath) / currentFiles[i].filePath;
+            fs::path path = currentFiles[i].filePath;
 
             std::ifstream in(path, std::ios::binary);
 
@@ -108,84 +167,113 @@ bool RepositoryHistory::checkout(int id,const StagingArea& staging) {
 
     FileInfo* targetFiles = target->getFiles();
 
-    std::set<std::string> targetPaths;
-    std::set<std::string> currentPaths;
+    int targetCount = target->getFileCnt();
 
-    for (int i = 0; i < target->getFileCnt(); i++) {
+    int currentCount = HEAD == nullptr
+        ? 0
+        : HEAD->getFileCnt();
 
-        if (!isSafeRelativePath(targetFiles[i].filePath))
+    FileInfo* currentFiles = HEAD == nullptr
+        ? nullptr
+        : HEAD->getFiles();
+
+    // Validate target paths and detect duplicates.
+    std::string* targetPaths = new std::string[targetCount];
+
+    for (int i = 0; i < targetCount; i++) {
+
+        targetPaths[i] =
+            fs::absolute(targetFiles[i].filePath).lexically_normal().string();
+
+        if (!isSafeAbsolutePath(targetPaths[i])) {
+            delete[] targetPaths;
             return false;
+        }
 
-        if (!targetPaths.insert(targetFiles[i].filePath).second)
+        if (containsPath(targetPaths, i, targetPaths[i])) {
+            delete[] targetPaths;
             return false;
+        }
     }
 
-    if (HEAD != nullptr) {
+    // Collect current paths.
+    std::string* currentPaths = new std::string[currentCount];
 
-        FileInfo* oldFiles = HEAD->getFiles();
+    for (int i = 0; i < currentCount; i++) {
 
-        for (int i = 0; i < HEAD->getFileCnt(); i++)
-            currentPaths.insert(oldFiles[i].filePath);
+        currentPaths[i] =
+            fs::absolute(currentFiles[i].filePath).lexically_normal().string();
+
+        if (!isSafeAbsolutePath(currentPaths[i])) {
+            delete[] targetPaths;
+            delete[] currentPaths;
+            return false;
+        }
     }
 
-    //ghable taghyir file ha backup migirim
+    // Create a unique list of all affected paths.
+    int maxPaths = targetCount + currentCount;
+
+    std::string* allPaths = new std::string[maxPaths];
+
+    int allCount = 0;
+
+    for (int i = 0; i < currentCount; i++) {
+
+        if (!containsPath(allPaths, allCount, currentPaths[i]))
+            allPaths[allCount++] = currentPaths[i];
+    }
+
+    for (int i = 0; i < targetCount; i++) {
+
+        if (!containsPath(allPaths, allCount, targetPaths[i]))
+            allPaths[allCount++] = targetPaths[i];
+    }
+
+    // Backup all affected files.
     struct Backup {
         std::string path;
         std::string content;
         bool existed;
     };
 
-    int backupCount = 0;
+    Backup* backups = new Backup[allCount];
 
-    for (std::set<std::string>::const_iterator it = currentPaths.begin();
-         it != currentPaths.end(); ++it) {
+    bool backupSuccess = true;
 
-        if (targetPaths.find(*it) == targetPaths.end())
-            backupCount++;
-    }
+    for (int i = 0; i < allCount; i++) {
 
-    backupCount += target->getFileCnt();
+        backups[i].path = allPaths[i];
+        backups[i].existed = fs::exists(allPaths[i]);
 
-    Backup* backups = new Backup[backupCount];
-    int used = 0;
+        if (backups[i].existed) {
 
-    std::set<std::string> allPaths = currentPaths;
-
-    for (std::set<std::string>::const_iterator it = targetPaths.begin();
-         it != targetPaths.end(); ++it) {
-        allPaths.insert(*it);
-    }
-
-    for (std::set<std::string>::const_iterator it = allPaths.begin();
-         it != allPaths.end(); ++it) {
-
-        fs::path fullPath =fs::path(repositoryPath) / *it;
-
-        backups[used].path = *it;
-        backups[used].existed = fs::exists(fullPath);
-
-        if (backups[used].existed) {
-
-            std::ifstream in(fullPath, std::ios::binary);
+            std::ifstream in(allPaths[i], std::ios::binary);
 
             if (!in) {
-                delete[] backups;
-                return false;
+                backupSuccess = false;
+                break;
             }
 
-            backups[used].content.assign(
-                (std::istreambuf_iterator<char>(in)),
+            backups[i].content.assign(
+                std::istreambuf_iterator<char>(in),
                 std::istreambuf_iterator<char>()
             );
         }
-
-        used++;
     }
 
+    if (!backupSuccess) {
+        delete[] backups;
+        delete[] allPaths;
+        delete[] currentPaths;
+        delete[] targetPaths;
+        return false;
+    }
 
+    // Write target snapshot.
     bool success = true;
 
-    for (int i = 0; i < target->getFileCnt(); i++) {
+    for (int i = 0; i < targetCount; i++) {
 
         if (!writeFile(targetFiles[i])) {
             success = false;
@@ -193,14 +281,18 @@ bool RepositoryHistory::checkout(int id,const StagingArea& staging) {
         }
     }
 
+    // Delete files that exist in current snapshot but not in target.
     if (success) {
 
-        for (std::set<std::string>::const_iterator it = currentPaths.begin();
-             it != currentPaths.end(); ++it) {
+        for (int i = 0; i < currentCount; i++) {
 
-            if (targetPaths.find(*it) == targetPaths.end()) {
+            if (!containsPath(
+                    targetPaths,
+                    targetCount,
+                    currentPaths[i]
+                )) {
 
-                if (!deleteFile(*it)) {
+                if (!deleteFile(currentPaths[i])) {
                     success = false;
                     break;
                 }
@@ -208,12 +300,12 @@ bool RepositoryHistory::checkout(int id,const StagingArea& staging) {
         }
     }
 
+    // Restore backups if checkout failed.
     if (!success) {
-    	//bargardoondane file ha be vaziate ghabl az Checkout
-        for (int i = 0; i < used; i++) {
 
-            fs::path path =
-                fs::path(repositoryPath) / backups[i].path;
+        for (int i = 0; i < allCount; i++) {
+
+            fs::path path = backups[i].path;
 
             if (backups[i].existed) {
 
@@ -240,72 +332,187 @@ bool RepositoryHistory::checkout(int id,const StagingArea& staging) {
         }
 
         delete[] backups;
+        delete[] allPaths;
+        delete[] currentPaths;
+        delete[] targetPaths;
+
         return false;
     }
 
-    delete[] backups;
-
+    // Checkout succeeded.
     HEAD = target;
 
-    std::cout << "Checkout completed successfully."
-              << std::endl;
+    delete[] backups;
+    delete[] allPaths;
+    delete[] currentPaths;
+    delete[] targetPaths;
+
+    std::cout << "Checkout completed successfully." << std::endl;
 
     return true;
-}
-Commit* RepositoryHistory::getHEAD() const {
-    return HEAD;
-}
+}Path(targetPaths[i])) {
+            delete[] targetPaths;
+            return false;
+        }
 
-void RepositoryHistory::setHEAD(Commit* commit) {
-    HEAD = commit;
-}
+        if (containsPath(targetPaths, i, targetPaths[i])) {
+            delete[] targetPaths;
+            return false;
+        }
+    }
 
-int RepositoryHistory::getNextCommitId() const {
-    return nextCommitId;
-}
+    // Collect current paths.
+    std::string* currentPaths = new std::string[currentCount];
 
-void RepositoryHistory::setNextCommitId(int id) {
-    if (id > 0)
-        nextCommitId = id;
-}
+    for (int i = 0; i < currentCount; i++) {
 
-CommitList& RepositoryHistory::getCommitList() {
-    return commitList;
-}
+        currentPaths[i] =
+            fs::absolute(currentFiles[i].filePath).lexically_normal().string();
 
-const CommitList& RepositoryHistory::getCommitList() const {
-    return commitList;
-}
+        if (!isSafeAbsolutePath(currentPaths[i])) {
+            delete[] targetPaths;
+            delete[] currentPaths;
+            return false;
+        }
+    }
 
-void RepositoryHistory::clearHistory() {
-    HEAD = nullptr;
-    nextCommitId = 1;
-    commitList.clear();
-}
+    // Create a unique list of all affected paths.
+    int maxPaths = targetCount + currentCount;
 
-void RepositoryHistory::addLoadedCommit(Commit* commit) {
-    if (commit == nullptr)
-        return;
+    std::string* allPaths = new std::string[maxPaths];
 
-    commitList.addCommit(commit);
+    int allCount = 0;
 
-    if (commit->getId() >= nextCommitId)
-        nextCommitId = commit->getId() + 1;
-}
+    for (int i = 0; i < currentCount; i++) {
 
-void RepositoryHistory::clearHistory() {
-    HEAD = nullptr;
-    nextCommitId = 1;
-    commitList.clear();
-}
+        if (!containsPath(allPaths, allCount, currentPaths[i]))
+            allPaths[allCount++] = currentPaths[i];
+    }
 
-void RepositoryHistory::addLoadedCommit(Commit* commit) {
+    for (int i = 0; i < targetCount; i++) {
 
-    if (commit == nullptr)
-        return;
+        if (!containsPath(allPaths, allCount, targetPaths[i]))
+            allPaths[allCount++] = targetPaths[i];
+    }
 
-    commitList.addCommit(commit);
+    // Backup all affected files.
+    struct Backup {
+        std::string path;
+        std::string content;
+        bool existed;
+    };
 
-    if (commit->getId() >= nextCommitId)
-        nextCommitId = commit->getId() + 1;
+    Backup* backups = new Backup[allCount];
+
+    bool backupSuccess = true;
+
+    for (int i = 0; i < allCount; i++) {
+
+        backups[i].path = allPaths[i];
+        backups[i].existed = fs::exists(allPaths[i]);
+
+        if (backups[i].existed) {
+
+            std::ifstream in(allPaths[i], std::ios::binary);
+
+            if (!in) {
+                backupSuccess = false;
+                break;
+            }
+
+            backups[i].content.assign(
+                std::istreambuf_iterator<char>(in),
+                std::istreambuf_iterator<char>()
+            );
+        }
+    }
+
+    if (!backupSuccess) {
+        delete[] backups;
+        delete[] allPaths;
+        delete[] currentPaths;
+        delete[] targetPaths;
+        return false;
+    }
+
+    // Write target snapshot.
+    bool success = true;
+
+    for (int i = 0; i < targetCount; i++) {
+
+        if (!writeFile(targetFiles[i])) {
+            success = false;
+            break;
+        }
+    }
+
+    // Delete files that exist in current snapshot but not in target.
+    if (success) {
+
+        for (int i = 0; i < currentCount; i++) {
+
+            if (!containsPath(
+                    targetPaths,
+                    targetCount,
+                    currentPaths[i]
+                )) {
+
+                if (!deleteFile(currentPaths[i])) {
+                    success = false;
+                    break;
+                }
+            }
+        }
+    }
+
+    // Restore backups if checkout failed.
+    if (!success) {
+
+        for (int i = 0; i < allCount; i++) {
+
+            fs::path path = backups[i].path;
+
+            if (backups[i].existed) {
+
+                fs::create_directories(path.parent_path());
+
+                std::ofstream out(
+                    path,
+                    std::ios::binary | std::ios::trunc
+                );
+
+                if (out && !backups[i].content.empty()) {
+                    out.write(
+                        backups[i].content.data(),
+                        static_cast<std::streamsize>(
+                            backups[i].content.size()
+                        )
+                    );
+                }
+            }
+            else {
+                if (fs::exists(path))
+                    fs::remove(path);
+            }
+        }
+
+        delete[] backups;
+        delete[] allPaths;
+        delete[] currentPaths;
+        delete[] targetPaths;
+
+        return false;
+    }
+
+    // Checkout succeeded.
+    HEAD = target;
+
+    delete[] backups;
+    delete[] allPaths;
+    delete[] currentPaths;
+    delete[] targetPaths;
+
+    std::cout << "Checkout completed successfully." << std::endl;
+
+    return true;
 }
