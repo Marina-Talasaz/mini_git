@@ -19,6 +19,8 @@ class CommitList {
 
     	LinkedList::Node* getHead() const;
 
+		void setHead(LinkedList::Node* newHead);
+		
     	int getSize() const;
 
     	bool isEmpty() const;

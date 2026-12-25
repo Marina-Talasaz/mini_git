@@ -19,6 +19,10 @@ LinkedList::Node* CommitList::getHead() const {
     return commits.getHead();
 }
 
+void CommitList::setHead(LinkedList::Node* newHead) {
+    commits.setHead(newHead);
+}
+
 int CommitList::getSize() const {
     return commits.size();
 }

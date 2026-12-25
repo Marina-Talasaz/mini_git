@@ -1,20 +1,11 @@
 #include "BranchManager.h"
+#include "Commit.h"
+
 #include <iostream>
-#include <string>
-
-BranchManager::Branch::Branch()
-    : name(""), head(nullptr) {
-}
-
-BranchManager::Branch::Branch(
-    const std::string& name,
-    Commit* head
-)
-    : name(name), head(head) {
-}
+#include <stdexcept>
 
 BranchManager::BranchManager()
-    : branches(nullptr), count(0), capacity(2) {
+    : branches(nullptr), count(0), capacity(5) {
 
     branches = new Branch[capacity];
 }
@@ -23,26 +14,22 @@ BranchManager::~BranchManager() {
     delete[] branches;
 }
 
-void BranchManager::resize() {
+void BranchManager::resize(int newCapacity) {
 
-    capacity *= 2;
-
-    Branch* newBranches = new Branch[capacity];
+    Branch* newArray = new Branch[newCapacity];
 
     for (int i = 0; i < count; i++)
-        newBranches[i] = branches[i];
+        newArray[i] = branches[i];
 
     delete[] branches;
 
-    branches = newBranches;
+    branches = newArray;
+    capacity = newCapacity;
 }
 
-int BranchManager::findBranchIndex(
-    const std::string& name
-) const {
+int BranchManager::findIndex(const std::string& name) const {
 
     for (int i = 0; i < count; i++) {
-
         if (branches[i].name == name)
             return i;
     }
@@ -54,25 +41,20 @@ bool BranchManager::createBranch(
     const std::string& name,
     Commit* head
 ) {
-
-    if (name.empty() || branchExists(name))
+    if (name.empty() || hasBranch(name))
         return false;
 
     if (count == capacity)
-        resize();
+        resize(capacity * 2);
 
-    branches[count] = Branch(name, head);
-
-    count++;
+    branches[count++] = Branch(name, head);
 
     return true;
 }
 
-bool BranchManager::deleteBranch(
-    const std::string& name
-) {
+bool BranchManager::deleteBranch(const std::string& name) {
 
-    int index = findBranchIndex(name);
+    int index = findIndex(name);
 
     if (index == -1)
         return false;
@@ -85,18 +67,15 @@ bool BranchManager::deleteBranch(
     return true;
 }
 
-bool BranchManager::branchExists(
-    const std::string& name
-) const {
-
-    return findBranchIndex(name) != -1;
+bool BranchManager::hasBranch(const std::string& name) const {
+    return findIndex(name) != -1;
 }
 
 Commit* BranchManager::getBranchHead(
     const std::string& name
 ) const {
 
-    int index = findBranchIndex(name);
+    int index = findIndex(name);
 
     if (index == -1)
         return nullptr;
@@ -108,8 +87,7 @@ bool BranchManager::setBranchHead(
     const std::string& name,
     Commit* head
 ) {
-
-    int index = findBranchIndex(name);
+    int index = findIndex(name);
 
     if (index == -1)
         return false;
@@ -131,29 +109,24 @@ std::string BranchManager::getBranchName(int index) const {
     return branches[index].name;
 }
 
-Commit* BranchManager::getBranchCommit(int index) const {
-
-    if (index < 0 || index >= count)
-        return nullptr;
-
-    return branches[index].head;
+BranchManager::Branch* BranchManager::getBranches() {
+    return branches;
 }
 
-void BranchManager::sortBranches() {
+const BranchManager::Branch* BranchManager::getBranches() const {
+    return branches;
+}
 
-    // Insertion Sort
+// Insertion Sort
+void BranchManager::sortBranches() {
 
     for (int i = 1; i < count; i++) {
 
         Branch key = branches[i];
-
         int j = i - 1;
 
-        while (j >= 0 &&
-               branches[j].name > key.name) {
-
+        while (j >= 0 && branches[j].name > key.name) {
             branches[j + 1] = branches[j];
-
             j--;
         }
 
@@ -164,12 +137,10 @@ void BranchManager::sortBranches() {
 void BranchManager::displayBranches() const {
 
     for (int i = 0; i < count; i++) {
-
         std::cout << branches[i].name;
 
         if (branches[i].head != nullptr)
-            std::cout << " -> "
-                      << branches[i].head->getId();
+            std::cout << " -> " << branches[i].head->getId();
 
         std::cout << std::endl;
     }

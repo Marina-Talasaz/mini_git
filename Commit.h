@@ -20,6 +20,8 @@ class Commit{
 	public:
 		Commit(int id, string message, string commitTime, FileInfo* files, int fileCnt, Commit* parent = nullptr, Commit* parent2 = nullptr);
 		~Commit();
+		Commit(const Commit&)=delete;
+		Commit& operator=(const Commit&)=delete;
 		int getId() const;
 		string getMessage() const;
 		string getTimeCnt() const;

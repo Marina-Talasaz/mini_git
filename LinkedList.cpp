@@ -7,6 +7,17 @@ LinkedList::LinkedList()
 LinkedList::~LinkedList() {
     clear();
 }
+void LinkedList::setHead(Node* newHead) {
+    head = newHead;
+    tail = nullptr;
+
+    Node* current = head;
+
+    while (current != nullptr) {
+        tail = current;
+        current = current->next;
+    }
+}
 
 void LinkedList::append(Commit* value) {
 

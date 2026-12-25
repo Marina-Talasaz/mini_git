@@ -20,10 +20,10 @@ class LinkedList {
 	public:
 	    LinkedList();
 	    ~LinkedList();
-	
 	    LinkedList(const LinkedList&) = delete;
 	    LinkedList& operator=(const LinkedList&) = delete;
 	
+	    void setHead(Node* newHead);
 	    void append(Commit* value);
 	    Node* getHead() const;
 	    int size() const;
