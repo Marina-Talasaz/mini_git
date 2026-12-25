@@ -1,16 +1,16 @@
-#include <iostream>
 #ifndef QUEUEITERATOR_H
 #define QUEUEITERATOR_H
 #include "Queue.h"
 template <typename T>
-class QueueIterator{
-	public:
-		QueueIterator(const Queue<T>& q);
-		bool hasNext()const;
-		 T& next();
-		void reset();
-	private:
-	const Queue<T>* queue;
-	const typename Queue<T>::Node* current;
+class QueueIterator {
+public:
+    QueueIterator(Queue<T>& q);
+    bool hasNext() const;
+    T& next();
+    void reset();
+private:
+    Queue<T>* queue;
+    typename Queue<T>::Node* current;
 };
+
 #endif
