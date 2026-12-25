@@ -5,22 +5,24 @@
 
 class RepositoryHistory;
 class BranchManager;
+class StagingArea;
 
 class UndoManager {
-private:
-    
-    Node* top;
-    int count;
-
 public:
-	struct Node {
+    struct Node {
         UndoRecord data;
         Node* next;
 
         Node(const UndoRecord& value)
-            : data(value), next(nullptr) {}
+            : data(value), next(nullptr) {
+        }
     };
 
+private:
+    Node* top;
+    int count;
+
+public:
     UndoManager();
     ~UndoManager();
 
@@ -35,11 +37,11 @@ public:
 
     bool undo(
         RepositoryHistory& history,
-        BranchManager& branches
+        BranchManager& branches,
+        const StagingArea& staging
     );
 
     void clear();
-
     Node* getTop() const;
 };
 

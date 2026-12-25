@@ -2,6 +2,7 @@
 
 #include "RepositoryHistory.h"
 #include "BranchManager.h"
+#include "StagingArea.h"
 
 UndoManager::UndoManager()
     : top(nullptr), count(0) {
@@ -49,13 +50,13 @@ int UndoManager::getSize() const {
 
 bool UndoManager::undo(
     RepositoryHistory& history,
-    BranchManager& branches
+    BranchManager& branches,
+    const StagingArea& staging
 ) {
 
     if (isEmpty())
         return false;
 
-    // Do not remove the record yet.
     UndoRecord record = top->data;
 
     bool success = false;
@@ -85,12 +86,19 @@ bool UndoManager::undo(
 
         case UNDO_CHECKOUT:
 
-            history.setHEAD(record.oldHEAD);
-            success = true;
+            if (record.oldHEAD == nullptr) {
+                return false;
+            }
+
+            success = history.checkout(
+                record.oldHEAD->getId(),
+                staging
+            );
+
             break;
     }
 
-    // Remove record faghat bad az inke success dashtim
+    // Remove the record only if undo was successful.
     if (success) {
         UndoRecord removed;
         pop(removed);

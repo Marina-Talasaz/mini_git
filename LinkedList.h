@@ -28,6 +28,8 @@ class LinkedList {
 	    Node* getHead() const;
 	    int size() const;
 	    bool isEmpty() const;
+	    bool remove(int commitId);
+	    Commit* find(int commitId) const ;
 	
 	    void clear();
 };
