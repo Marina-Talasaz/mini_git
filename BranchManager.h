@@ -48,6 +48,8 @@ public:
 
     void sortBranches();
     void displayBranches() const;
+    
+    void clear();
 };
 
 #endif

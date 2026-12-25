@@ -145,3 +145,7 @@ void BranchManager::displayBranches() const {
         std::cout << std::endl;
     }
 }
+
+void BranchManager::clear(){
+	count=0;
+}
