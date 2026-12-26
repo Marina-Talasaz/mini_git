@@ -351,3 +351,104 @@ bool RepositoryHistory::checkout(
 
     return true;
 }
+
+
+Commit* RepositoryHistory::createCommit(
+    const std::string& message,
+    const std::string& commitTime,
+    const FileInfo* files,
+    int fileCnt,
+    Commit* parent,
+    Commit* parent2
+) {
+    FileInfo* tempFiles = nullptr;
+
+    if (fileCnt > 0 && files != nullptr) {
+        tempFiles = new FileInfo[fileCnt];
+
+        for (int i = 0; i < fileCnt; i++) {
+            tempFiles[i] = files[i];
+        }
+    }
+
+    Commit* newCommit = new Commit(
+        nextCommitId,
+        message,
+        commitTime,
+        tempFiles,
+        fileCnt,
+        parent,
+        parent2
+    );
+
+    delete[] tempFiles;
+
+    commitList.addCommit(newCommit);
+
+    HEAD = newCommit;
+    nextCommitId++;
+
+    return newCommit;
+}
+
+
+Commit* RepositoryHistory::findCommit(int id) const {
+    return commitList.findCommit(id);
+}
+
+
+Commit* RepositoryHistory::getHEAD() const {
+    return HEAD;
+}
+
+
+void RepositoryHistory::setHEAD(Commit* commit) {
+    HEAD = commit;
+}
+
+
+int RepositoryHistory::getNextCommitId() const {
+    return nextCommitId;
+}
+
+
+void RepositoryHistory::setNextCommitId(int id) {
+    if (id > 0) {
+        nextCommitId = id;
+    }
+}
+
+
+CommitList& RepositoryHistory::getCommitList() {
+    return commitList;
+}
+
+
+const CommitList& RepositoryHistory::getCommitList() const {
+    return commitList;
+}
+
+
+std::string RepositoryHistory::getRepositoryPath() const {
+    return repositoryPath;
+}
+
+
+void RepositoryHistory::clearHistory() {
+    HEAD = nullptr;
+    nextCommitId = 1;
+    commitList.clear();
+}
+
+
+void RepositoryHistory::addLoadedCommit(Commit* commit) {
+    if (commit == nullptr) {
+        return;
+    }
+
+    commitList.addCommit(commit);
+
+    if (commit->getId() >= nextCommitId) {
+        nextCommitId = commit->getId() + 1;
+    }
+}

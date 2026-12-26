@@ -9,7 +9,12 @@ namespace fs = std::filesystem;
 using namespace std;
 using std::endl;
 using std::cout;
-CommandHandler::CommandHandler() : stagingStorage(".minigit/staging.dat"),stashStorage(".minigit/stash.dat") {
+CommandHandler::CommandHandler()
+    : stagingStorage(".minigit/staging.dat"),
+      stashStorage(".minigit/stash.dat"),
+      history("."),
+      commitSerializer(".minigit/commits.dat"),
+      branchSerializer(".minigit/branches.dat")  {
     if (initManager.isInitialized(".")) {
     	if (fs::exists(".minigit/staging.dat")) {
         if(!stagingStorage.load(stagingArea))
@@ -548,25 +553,23 @@ void CommandHandler::ListFiles() {
 
 void CommandHandler::Undo() {
 
-    if (!initManager.isInitialized(".")) {
-        cout << "Repository is not initialized." << endl;
+    if (undoManager.isEmpty()) {
+        std::cout << "Nothing to undo." << std::endl;
         return;
     }
 
-    if (!undoManager.undo(history, branchManager)) {
-        cout << "Undo failed or no operation exists." << endl;
-        return;
-    }
+    if (undoManager.undo(history, branchManager, stagingArea)) {
 
-    if (!saveMetadata()) {
-        cout << "Warning: metadata could not be saved." << endl;
-        return;
-    }
+        saveMetadata();
 
-    cout << "Last operation was undone." << endl;
+        std::cout << "Undo completed successfully."
+                  << std::endl;
+    }
+    else {
+        std::cout << "Undo failed." << std::endl;
+    }
 }
 
-// Garbage Collection
 
 
 void CommandHandler::GarbageCollect() {

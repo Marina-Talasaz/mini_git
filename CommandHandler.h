@@ -5,6 +5,8 @@
 #include "StagingStorage.h"
 #include "StashManager.h"
 #include "StashStorage.h"
+#include "QueueIterator.h"
+#include "FileSorterBySize.h"
 
 #include "RepositoryHistory.h"
 #include "BranchManager.h"
